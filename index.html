@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I love you, in every language</title>
+<meta name="claude:search" content="A full-screen animated love message. A short code snippet types itself out, then a heart builds word by word out of 'I love you' in many languages, in red on black, and beats like a pulse. Tap to replay. Add #Name to the link to show a dedication. Resembles the viral Python turtle heart videos.">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:manipulation}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var RW = 720, RH = 1180;                 // reference design space
+  var T_CODE = 5.0, T_FADE = 0.6, T_FILL = 10.0;
+  var CX = 360, CY = 560, S = 298;
+  var DPR = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, K = 1, OX = 0, OY = 0;
+
+  var name = '';
+  try { name = decodeURIComponent((location.hash || '').slice(1)).replace(/-/g, ' ').slice(0, 30); } catch (e) {}
+
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    cv.width = W * DPR; cv.height = H * DPR;
+    K = Math.min(W / RW, H / RH);
+    OX = (W - RW * K) / 2; OY = (H - RH * K) / 2;
+  }
+  addEventListener('resize', resize); resize();
+
+  // seeded random so everyone sees the same heart
+  var seed = 7;
+  function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+
+  var LATIN = ["I love you","Mahal kita","Te amo","Je t'aime","Ich liebe dich","Ti amo","Seni seviyorum",
+    "Jag älskar dig","Ik hou van jou","Eu te amo","Kocham cię","Aku cinta kamu","Anh yêu em","Rwy'n dy garu",
+    "Te iubesc","Szeretlek","Rakastan sinua","Jeg elsker deg","Elsker dig","Mahal na mahal kita","Volim te",
+    "Ljubim te","Te quiero","Ya tebya lyublyu"];
+  var OTHER = ["愛してる","사랑해","我爱你","Я тебя люблю","Σ' αγαπώ","Я тебе кохаю"];
+  var FAM = '"Helvetica Neue",Arial,"Noto Sans CJK JP","Hiragino Sans","Apple SD Gothic Neo","Malgun Gothic","Microsoft YaHei",sans-serif';
+
+  function inside(x, y) { var a = x * x + y * y - 1; return a * a * a - x * x * y * y * y <= 0; }
+
+  var words = [];
+  function build() {
+    var boxes = [], sizes = [24, 20, 17, 15, 13, 12, 11, 10];
+    seed = 7; words = [];
+    sizes.forEach(function (size) {
+      var tries = size > 14 ? 8000 : 40000;
+      ctx.font = 'bold ' + size + 'px ' + FAM;
+      for (var i = 0; i < tries; i++) {
+        var nx = rnd() * 2.5 - 1.25, ny = rnd() * 2.5 - 1.2;
+        if (!inside(nx, ny)) continue;
+        var text = (rnd() < 0.22 ? OTHER : LATIN)[0];
+        var list = rnd() < 0.22 ? OTHER : LATIN;
+        text = list[Math.floor(rnd() * list.length)];
+        var w = ctx.measureText(text).width, h = size * 0.95;
+        var cx = CX + nx * S, cy = CY - ny * S;
+        var ok = true;
+        for (var sx = -1; sx <= 1 && ok; sx += 2) for (var sy = -1; sy <= 1; sy += 2)
+          if (!inside((cx + sx * w / 2 - CX) / S, -(cy + sy * h / 2 - CY) / S)) { ok = false; break; }
+        if (!ok) continue;
+        var x0 = cx - w / 2 - 2, y0 = cy - h / 2 - 2, x1 = cx + w / 2 + 2, y1 = cy + h / 2 + 2;
+        if (x0 < 2 || x1 > RW - 2) continue;
+        var hit = false;
+        for (var j = 0; j < boxes.length; j++) { var b = boxes[j]; if (!(x1 < b[0] || x0 > b[2] || y1 < b[1] || y0 > b[3])) { hit = true; break; } }
+        if (hit) continue;
+        boxes.push([x0, y0, x1, y1]);
+        var r = rnd(), col = r < 0.05 ? '255,235,235' : r < 0.45 ? '235,40,55' : r < 0.8 ? '200,25,40' : '150,18,32';
+        var key = 0.65 * (1 - (cx - (CX - S)) / (2 * S)) + 0.25 * (cy - (CY - S)) / (2 * S) + rnd() * 0.18;
+        words.push({ t: text, s: size, x: cx, y: cy, col: col, key: key, ph: rnd() * 6.28 });
+      }
+    });
+    var lo = 1e9, hi = -1e9;
+    words.forEach(function (w) { lo = Math.min(lo, w.key); hi = Math.max(hi, w.key); });
+    words.forEach(function (w) { w.t0 = T_CODE + T_FADE + (w.key - lo) / (hi - lo) * T_FILL; });
+  }
+  build();
+
+  var CODE = [
+    'import math, random', 'import tkinter as tk', '',
+    'messages = [', '    "I love you", "Mahal kita", "Te amo",', '    "Je t\'aime", "Ich liebe dich", "Ti amo",',
+    '    "Seni seviyorum", "Jag älskar dig",', ']', '',
+    'def heart(t):', '    x = 16 * math.sin(t) ** 3',
+    '    y = (13*math.cos(t) - 5*math.cos(2*t)', '         - 2*math.cos(3*t) - math.cos(4*t))',
+    '    return x, y', '', 'fill(heart, messages)   # \u2665', 'root.mainloop()'
+  ];
+  var KW = { import: 1, as: 1, def: 1, return: 1 };
+  function tokens(line) {
+    var re = /"[^"]*"|#.*|\w+|\s+|./g, m, out = [];
+    while ((m = re.exec(line))) {
+      var s = m[0], c = '#c8cdd7';
+      if (s[0] === '"') c = '#98c379'; else if (KW[s]) c = '#c678dd';
+      else if (s === 'math' || s === 'tk' || s === 'random') c = '#e5c07b';
+      else if (s === 'heart' || s === 'fill') c = '#61afef';
+      else if (/^\d+$/.test(s)) c = '#d19a66'; else if (s[0] === '#') c = '#ff465a';
+      out.push([s, c]);
+    }
+    return out;
+  }
+  var TOTAL = CODE.join('\n').length;
+
+  function drawCode(t) {
+    ctx.fillStyle = '#1e2128'; ctx.fillRect(0, 0, RW, RH);
+    ctx.fillStyle = '#181a20'; ctx.fillRect(0, 0, RW, 90);
+    [['#ff5f56', 30], ['#ffbd2e', 58], ['#27c93f', 86]].forEach(function (d) { ctx.fillStyle = d[0]; ctx.beginPath(); ctx.arc(d[1], 44, 8, 0, 6.3); ctx.fill(); });
+    ctx.font = '22px Menlo,Consolas,"DejaVu Sans Mono",monospace'; ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'center'; ctx.fillStyle = '#969ba5'; ctx.fillText('love.py', RW / 2, 52); ctx.textAlign = 'left';
+    var n = Math.floor(Math.min(1, t / (T_CODE - 0.6)) * TOTAL), used = 0, y = 150, cw = ctx.measureText('M').width, lx = 0;
+    for (var i = 0; i < CODE.length; i++) {
+      ctx.fillStyle = '#555a64'; ctx.fillText(String(i + 1).padStart(2, ' '), 24, y);
+      var x = 80, done = false, toks = tokens(CODE[i]);
+      for (var k = 0; k < toks.length; k++) {
+        if (used >= n) { done = true; break; }
+        var s = toks[k][0].slice(0, n - used); used += s.length;
+        ctx.fillStyle = toks[k][1]; ctx.fillText(s, x, y); x += cw * s.length;
+      }
+      if (done || used >= n) {
+        if (t < T_CODE - 0.6 || Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#fff'; ctx.fillRect(x, y - 20, 3, 28); }
+        break;
+      }
+      used += 1; y += 38;
+    }
+  }
+
+  function drawHeart(t) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, RW, RH);
+    var p = Math.min(1, Math.max(0, (t - T_CODE - T_FADE) / T_FILL));
+    var g = ctx.createRadialGradient(CX, CY, 20, CX, CY, 420);
+    g.addColorStop(0, 'rgba(120,10,25,' + (0.28 * p) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, RW, RH);
+    var tb = t - (T_CODE + T_FADE + T_FILL + 0.6), pulse = 1;
+    if (tb > 0) {
+      var ph = (tb * 1.25) % 1;
+      pulse = 1 + 0.045 * (Math.exp(-Math.pow((ph - 0.08) / 0.07, 2)) + 0.6 * Math.exp(-Math.pow((ph - 0.28) / 0.08, 2)));
+    }
+    ctx.save();
+    ctx.translate(CX, CY); ctx.scale(pulse, pulse); ctx.translate(-CX, -CY);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var lastFont = '';
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i], a = (t - w.t0) / 0.6;
+      if (a <= 0) continue;
+      a = Math.min(1, a); a = a * a * (3 - 2 * a);
+      if (a >= 1) a = 0.82 + 0.18 * Math.sin(t * 2.2 + w.ph);
+      var f = 'bold ' + w.s + 'px ' + FAM;
+      if (f !== lastFont) { ctx.font = f; lastFont = f; }
+      ctx.fillStyle = 'rgba(' + w.col + ',' + a.toFixed(3) + ')';
+      ctx.fillText(w.t, w.x, w.y);
+    }
+    ctx.restore();
+    // dedication / hint
+    var tail = Math.min(1, Math.max(0, (t - (T_CODE + T_FADE + T_FILL)) / 1.5));
+    if (tail > 0) {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      if (name) { ctx.font = '300 34px "Helvetica Neue",Arial,sans-serif'; ctx.fillStyle = 'rgba(255,120,135,' + tail + ')'; ctx.fillText('for ' + name, RW / 2, 1000); }
+      ctx.font = '16px "Helvetica Neue",Arial,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,' + (0.35 * tail) + ')'; ctx.fillText('tap to replay', RW / 2, 1090);
+    }
+  }
+
+  var start = performance.now() / 1000;
+  addEventListener('pointerdown', function () { if (((performance.now() / 1000) - start) > T_CODE + T_FADE + 2) start = performance.now() / 1000; else if (((performance.now() / 1000) - start) < T_CODE) start -= (T_CODE - ((performance.now() / 1000) - start)); });
+  addEventListener('hashchange', function () { location.reload(); });
+
+  function frame() {
+    var t = performance.now() / 1000 - start;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(DPR * K, 0, 0, DPR * K, DPR * OX, DPR * OY);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, RW, RH); ctx.clip();
+    if (t < T_CODE) drawCode(t);
+    else if (t < T_CODE + T_FADE) { drawCode(T_CODE); ctx.fillStyle = 'rgba(0,0,0,' + ((t - T_CODE) / T_FADE) + ')'; ctx.fillRect(0, 0, RW, RH); }
+    else drawHeart(t);
+    ctx.restore();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
